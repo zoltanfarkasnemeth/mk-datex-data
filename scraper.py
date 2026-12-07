@@ -2,6 +2,7 @@ import requests
 import pandas as pd
 import os
 import json
+import sys
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -35,7 +36,7 @@ def _parse_dt(s):
     try:
         dt_aware = datetime.fromisoformat(str(s).replace('Z', '+00:00'))
         return dt_aware.astimezone(BUDAPEST_TZ).replace(tzinfo=None)
-    except:
+    except (ValueError, TypeError):
         return None
 
 def _fmt_dt(s):
@@ -128,12 +129,12 @@ def fetch_and_save():
     xml_bytes = fetch_api_data()
     if not xml_bytes:
         print("API nem elérhető 5 próbálkozás után sem. Leállás.")
-        exit(0)
+        sys.exit(0)
 
     curr_records = parse_xml_to_records(xml_bytes)
     if not curr_records:
         print("Üres vagy hibás XML. Leállás.")
-        exit(0)
+        sys.exit(0)
 
     print(f"Beolvasva: {len(curr_records)} rekord.")
 
@@ -145,10 +146,10 @@ def fetch_and_save():
         first_run = True
     else:
         try:
-            df_check = pd.read_excel(EXCEL_FILE)
+            df_check = pd.read_excel(EXCEL_FILE, engine="openpyxl")
             if df_check.empty or "statusz" not in df_check.columns:
                 first_run = True
-        except:
+        except Exception:
             first_run = True
 
     if first_run:
@@ -167,7 +168,7 @@ def fetch_and_save():
     # ================================================================
     # KÖVETKEZŐ FUTÁSOK
     # ================================================================
-    df_old = pd.read_excel(EXCEL_FILE, dtype=str).fillna("")
+    df_old = pd.read_excel(EXCEL_FILE, dtype=str, engine="openpyxl").fillna("")
     curr_ids     = set(r["situation_record_id"] for r in curr_records)
     existing_ids = set(df_old["situation_record_id"].astype(str))
     valtozott    = False
@@ -180,7 +181,28 @@ def fetch_and_save():
             df_old.at[idx, "Lejarva_Ideje"] = ts
             valtozott = True
 
-    # 2. ÚJ
+    # 2. ÚJRA MEGJELENT (korábban LEZART, de az API ismét visszaadja)
+    curr_by_id = {r["situation_record_id"]: r for r in curr_records}
+    for idx, row in df_old.iterrows():
+        rid = row["situation_record_id"]
+        if row["statusz"] == "LEZART" and rid in curr_ids:
+            print(f"  ÚJRA AKTÍV: {rid}")
+            df_old.at[idx, "statusz"]       = "AKTIV"
+            df_old.at[idx, "Lejarva_Ideje"] = ""
+            valtozott = True
+
+    # 3. FRISSÍTETT (aktív rekord új verzióval jött, pl. módosult a tervezett vége)
+    for idx, row in df_old.iterrows():
+        rid = row["situation_record_id"]
+        if row["statusz"] == "AKTIV" and rid in curr_by_id:
+            rec = curr_by_id[rid]
+            if str(rec["record_version"]) != str(row["record_version"]):
+                print(f"  FRISSÍTVE: {rid} (v{row['record_version']} -> v{rec['record_version']})")
+                for col, val in rec.items():
+                    df_old.at[idx, col] = "" if val is None else str(val)
+                valtozott = True
+
+    # 4. ÚJ
     new_ids = curr_ids - existing_ids
     if new_ids:
         df_new = pd.DataFrame([r for r in curr_records if r["situation_record_id"] in new_ids])
