@@ -1512,6 +1512,27 @@
     "comment": ""
   },
   {
+    "situation_record_id": "hu_UTINFORM_41141141_1",
+    "rekord_id_rovid": "41141141_1",
+    "situation_id": "hu_UTINFORM_41141141",
+    "record_version": "7",
+    "xsi_type": "AbnormalTraffic",
+    "situation_version_time": "2026-12-19 02:43:20",
+    "creation_time": "2026-12-19 00:30:51",
+    "version_time": "2026-12-19 02:43:20",
+    "overall_start": "2026-12-19 00:25:00",
+    "overall_end_tervezett": "2026-12-19 05:28:00",
+    "source_name": "Magyar Közút",
+    "road_number": "M1",
+    "lat_start": "47.4965",
+    "lon_start": "18.811808",
+    "lat_end": "",
+    "lon_end": "",
+    "distance_along": "0.0",
+    "capacity_remaining": "100.0",
+    "comment": ""
+  },
+  {
     "situation_record_id": "hu_UTINFORM_4853689_1",
     "rekord_id_rovid": "4853689_1",
     "situation_id": "hu_UTINFORM_4853689",
